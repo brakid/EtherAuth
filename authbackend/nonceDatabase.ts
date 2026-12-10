@@ -1,10 +1,10 @@
 import { randomUUIDv7 } from "node:crypto";
 
 class NonceDatabase {
-    private nonces: Map<string, string>;
+    private nonces: Map<string, [string, number]>;
 
     public constructor() {
-        this.nonces = new Map<string, string>();
+        this.nonces = new Map<string, [string, number]>();
     }
 
     public setNonce(address: string): string {
@@ -12,7 +12,8 @@ class NonceDatabase {
             throw new Error('Invalid address');
         }
         const nonce = randomUUIDv7().split('-')[4]!; //returns last 8 bytes which are cryptographically random
-        this.nonces.set(`nonce-${address}`, nonce);
+        const ttl = Date.now() + Temporal.Duration.from({ minutes: 5 }).total("milliseconds");
+        this.nonces.set(`nonce-${address}`, [ nonce, ttl ]);
         return nonce;
     }
 
@@ -22,9 +23,12 @@ class NonceDatabase {
         }
         const key = `nonce-${address}`;
         if (this.nonces.has(key)) {
-            const nonce = this.nonces.get(key)!;
+            const [ nonce, ttl ] = this.nonces.get(key)!;
             this.nonces.delete(key);
-            return nonce;
+            if (ttl > Date.now()) {
+                console.log(nonce, ttl);
+                return nonce;
+            }
         }
         return undefined;
     }
